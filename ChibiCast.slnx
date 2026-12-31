@@ -1,7 +1,6 @@
 <Solution>
   <Project Path="src/ChibiCast.Core/ChibiCast.Core.csproj" />
   <Project Path="src/ChibiCast.Server/ChibiCast.Server.csproj" />
-  <Project Path="src/ChibiCast.Hub/ChibiCast.Hub.csproj" />
   <Project Path="tests/ChibiCast.Core.Tests/ChibiCast.Core.Tests.csproj" />
   <Project Path="tests/ChibiCast.Server.Tests/ChibiCast.Server.Tests.csproj" />
 </Solution>

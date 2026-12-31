@@ -30,7 +30,22 @@ pruebas. Servidor con API y cliente web básicos; aún sin Android ni escritorio
 ## Compilar y ejecutar
 
 El servidor es una aplicación web: se publica *framework-dependent* y se ejecuta en Docker (no usa Native AOT, que
-queda para los programas de escritorio portables). Instrucciones concretas cuando exista el código.
+queda para los programas de escritorio portables).
+
+```
+dotnet build        # SDK de .NET 11
+dotnet test
+dotnet run --project src/ChibiCast.Server
+```
+
+El servidor lee su configuración de `config.json` en la carpeta de datos (ver `config.example.json`; la variable
+`CHIBICAST_DATA` dice dónde está). Sin hub, el acceso es una clave única o una cuenta técnica (`DOC/SERVIDOR.md`).
+
+**Inicio de sesión con un hub de identidad:** `src/ChibiCast.Hub` es un host aparte que añade el alta y el inicio de sesión
+OpenID Connect mediante `Creep.Id`, una biblioteca que vive en otro repositorio. Por eso **no está en la solución**: para
+compilarlo hay que tener ese repositorio junto a este (`..\Creep`) y publicar `src/ChibiCast.Hub` directamente. El resto
+compila por sí solo. Está previsto un inicio de sesión con varios proveedores intercambiables, también con usuarios y
+contraseñas locales para quien no tenga hub (`DOC/AUTENTICACION.md`).
 
 ## Licencia
 

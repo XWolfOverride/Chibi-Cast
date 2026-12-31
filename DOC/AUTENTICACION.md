@@ -16,7 +16,7 @@ El inicio de sesión se diseña como una **capa de proveedores intercambiables**
 | Proveedor | Estado |
 |---|---|
 | OpenID Connect genérico (cualquier emisor; el primero, un hub propio) | Previsto primero |
-| Usuarios locales (usuario y contraseña) | Después |
+| Usuarios locales (usuario y contraseña): una lista sencilla, para quien no tenga hub; con hub se usa el hub | Siguiente (hoy sin hub solo hay clave única) |
 | Otros (por ejemplo, proveedores sociales) | Después, sin cambiar la interfaz interna |
 
 ## Sesiones y clientes
