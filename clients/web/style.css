@@ -349,3 +349,4 @@ header { flex-wrap: nowrap; gap: .75rem 1rem; }
 .zoom-img { position: fixed; transform-origin: 0 0; transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s; border-radius: .6rem;
   box-shadow: 0 10px 50px rgba(0, 0, 0, .6); object-fit: cover; user-select: none; -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .zoom, .zoom-img { transition: none; } }
+.vm-msg { position: absolute; left: 0; right: 0; bottom: 5rem; z-index: 1; margin: 0; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 1px 4px #000; }

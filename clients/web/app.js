@@ -598,59 +598,70 @@ async function playHls(video, state, id, fileId, height) {
 }
 
 /**
- * Reproductor de la ficha de una película o episodio. Hay una única reproducción de vídeo en toda la aplicación: al cambiar de
- * pantalla baja a la barra (ver «Vídeo global») y, al volver a su ficha, es el mismo vídeo, sin cortes.
- * `onSeen` se llama (una vez) al llegar al 90 % o al final: la obra se da por vista.
+ * Controles de la ficha de una película o episodio: el botón «Reproducir», la calidad y la versión. El vídeo **no** está en la
+ * ficha: «Reproducir» abre la ventana de reproducción, la misma a la que se vuelve pulsando la barra (ver «Vídeo global»).
+ * Hay una única reproducción en toda la aplicación; se crea al pulsar «Reproducir» (mirar fichas no interrumpe la que suena) y,
+ * si ya es la de esta obra, solo se abre la ventana, sin reiniciar nada.
  */
 function videoPlayer(id, variants, onSeen, info = {}) {
-  if (vs?.id === id) { vs.onSeen = onSeen; vs.info = info; placeVideo('page'); return vs.nodes; }
-  closeVideo();
   const initial = variants.find((v) => v.isDefault) ?? variants[0];
-  const state = { fileId: initial?.fileId, height: null, hls: null, triedHls: false };   // height null = directo
-  const direct = (fileId) => `/api/stream/${id}?variant=${encodeURIComponent(fileId)}`;
-  const message = h('p', { class: 'muted' });
-  const video = h('video', { controls: true, preload: 'metadata', playsinline: true });
-  const s = { id, info, onSeen, video, state, where: 'page', seen: false, nodes: [] };
-  vs = s;
-  const markSeen = () => { if (!s.seen) { s.seen = true; s.onSeen?.(); } };
-  video.addEventListener('timeupdate', () => { if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime >= video.duration * 0.9) markSeen(); });
-  video.addEventListener('ended', markSeen);
-  video.addEventListener('play', () => { if (vs !== s) return; closeAudio(); announceVideo(s); paintDock(); });
-  for (const ev of ['pause', 'ended', 'timeupdate', 'durationchange']) video.addEventListener(ev, paintDock);
-
-  async function load() {
-    const at = video.currentTime, playing = !video.paused;
-    message.textContent = '';
-    try {
-      if (state.height === null) { state.hls?.destroy?.(); state.hls = null; video.src = direct(state.fileId); }
-      else { message.textContent = t('converting'); await playHls(video, state, id, state.fileId, state.height); message.textContent = ''; }
-    } catch (e) { message.textContent = e.message === 'nohls' ? t('noHls') : t('error'); return; }
-    if (at > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = at; if (playing) video.play(); }, { once: true });
-  }
-
-  // Si el navegador no puede con el original (códec o contenedor), se intenta una vez por HLS.
-  video.addEventListener('error', () => {
-    if (state.height !== null || state.triedHls) return;
-    state.triedHls = true;
-    getStatus().then((st) => { if (st?.hls) { state.height = 0; load(); } });
+  const state = vs?.id === id ? vs.state : { fileId: initial?.fileId, height: null, hls: null, triedHls: false };   // height null = directo
+  const reload = () => { if (vs?.id === id) vs.load(); };
+  const play = h('button', { type: 'button', class: 'primary' }, icon('play', 20), ' ', t('play'));
+  play.addEventListener('click', () => {
+    if (!initial) return;
+    if (vs?.id === id) { vs.onSeen = onSeen; vs.info = info; } else createVideo(id, onSeen, info, state);
+    openVmode();
+    vs.video.play().catch(() => {});
   });
 
-  const picker = variantPicker(variants, (fileId) => { state.fileId = fileId; load(); });
-  const quality = h('div', { class: 'bar' },
-    pipOk(video) ? h('button', { type: 'button', title: t('pip'), onclick: () => togglePip(video) }, icon('pip', 18), ' ', t('pip')) : null);
+  const picker = variantPicker(variants, (fileId) => { state.fileId = fileId; reload(); });
+  const quality = h('div', { class: 'bar' });
   getStatus().then((st) => {
     if (!st?.hls) return;
     const sel = h('select', { 'aria-label': t('quality') },
       h('option', { value: '' }, t('original')),
       [0, 1080, 720, 480].map((q) => h('option', { value: String(q) }, q ? `HLS ${q}p` : 'HLS')));
-    sel.addEventListener('change', () => { state.height = sel.value === '' ? null : Number(sel.value); load(); });
-    video.addEventListener('error', () => { if (state.height === 0) sel.value = '0'; });
+    sel.value = state.height === null ? '' : String(state.height);
+    sel.addEventListener('change', () => { state.height = sel.value === '' ? null : Number(sel.value); reload(); });
     quality.append(h('span', { class: 'muted' }, t('quality') + ':'), sel);
   }).catch(() => {});
+  return [h('div', { class: 'bar' }, play), quality, picker];
+}
 
-  if (initial) load();
-  s.nodes = [video, message, quality, picker];
-  return s.nodes;
+/** Crea la reproducción global de una obra (cierra la anterior). El elemento `<video>` vive en la ventana o en la barra. */
+function createVideo(id, onSeen, info, state) {
+  closeVideo();
+  const direct = (fileId) => `/api/stream/${id}?variant=${encodeURIComponent(fileId)}`;
+  const video = h('video', { controls: true, preload: 'metadata', playsinline: true });
+  video.autoplay = true;                                   // se llega aquí desde un clic: empieza sola (también por HLS, que tarda)
+  const s = { id, info, onSeen, video, state, where: 'full', seen: false, load: () => {} };
+  vs = s;
+  const say = (text) => { if (vs === s) vmode.msg.textContent = text; };
+  const markSeen = () => { if (!s.seen) { s.seen = true; s.onSeen?.(); } };
+  video.addEventListener('timeupdate', () => { if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime >= video.duration * 0.9) markSeen(); });
+  video.addEventListener('ended', markSeen);
+  video.addEventListener('play', () => { video.autoplay = false; if (vs !== s) return; closeAudio(); announceVideo(s); paintDock(); }, { once: false });
+  for (const ev of ['pause', 'ended', 'timeupdate', 'durationchange']) video.addEventListener(ev, paintDock);
+
+  async function load() {
+    const at = video.currentTime, playing = !video.paused;
+    say('');
+    try {
+      if (state.height === null) { state.hls?.destroy?.(); state.hls = null; video.src = direct(state.fileId); }
+      else { say(t('converting')); await playHls(video, state, id, state.fileId, state.height); say(''); }
+    } catch (e) { say(e.message === 'nohls' ? t('noHls') : t('error')); return; }
+    if (at > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = at; if (playing) video.play(); }, { once: true });
+  }
+  s.load = load;
+
+  // Si el navegador no puede con el original (códec o contenedor), se intenta una vez por HLS.
+  video.addEventListener('error', () => {
+    if (vs !== s || state.height !== null || state.triedHls) return;
+    state.triedHls = true;
+    getStatus().then((st) => { if (st?.hls) { state.height = 0; load(); } });
+  });
+  load();
 }
 
 async function movieView(id) {
@@ -878,9 +889,9 @@ if ('mediaSession' in navigator) {
 }
 
 // ---- Vídeo global: una sola reproducción que baja a la barra al cambiar de pantalla ----
-// La película o el episodio que se está viendo sigue en la barra (miniatura, pausa y ✕) cuando se cambia de pantalla; al pulsar
-// la barra se abre el modo reproducción (el vídeo ocupa lo máximo posible) y al volver a su ficha es el mismo vídeo, sin cortes.
-// Mover el elemento `<video>` dentro del documento no lo para: solo se pausaría si quedara fuera de él.
+// El vídeo solo se ve en la ventana de reproducción (ocupa lo máximo posible): se abre con «Reproducir» en la ficha y con un clic
+// en la barra, que es donde queda (miniatura, pausa y ✕) al minimizarla o cambiar de pantalla. Es siempre el mismo elemento
+// `<video>`, movido de sitio: mover un elemento dentro del documento no lo para, solo se pausaría si quedara fuera de él.
 
 let vs = null, vmodeOpen = false, vmodePushed = false, vmodeWake = null;
 const footer = $('#player');
@@ -932,6 +943,7 @@ function closeVideo() {
   s.video.removeAttribute('src');
   s.video.load();
   s.video.remove();
+  vmode.msg.textContent = '';
   if (footer.dataset.mode === 'video') { footer.hidden = true; footer.removeAttribute('data-mode'); }
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = null;
@@ -939,7 +951,7 @@ function closeVideo() {
   }
 }
 
-/** Pone el vídeo en la ficha (lo coloca `show`), en la barra o en el modo reproducción. */
+/** Pone el vídeo en la barra o en la ventana de reproducción (la única donde se ve en grande). */
 function placeVideo(where) {
   if (!vs) return;
   vs.where = where;
@@ -949,11 +961,10 @@ function placeVideo(where) {
     footer.dataset.mode = 'video';
     footer.hidden = false;
     paintDock();
-  } else if (where === 'full') vmode.stage.append(vs.video);
-  else if (footer.dataset.mode === 'video') { footer.hidden = true; footer.removeAttribute('data-mode'); }
+  } else vmode.stage.append(vs.video);
 }
 
-/** Al salir de la ficha: si se había empezado a ver, baja a la barra; si no, se descarta. */
+/** Al cambiar de pantalla: si se había empezado a ver, baja a la barra; si no, se descarta. */
 function dockVideo() {
   if (!vs) return;
   hideVmode(true);
@@ -986,13 +997,14 @@ const vmode = (() => {
   }) : null;
   const pipBtn = pipOk(document.createElement('video')) ? btn(t('pip'), 'pip', () => vs && togglePip(vs.video)) : null;
   const top = h('div', { class: 'vm-top' }, btn(t('minimize'), 'down', () => hideVmode()), name, pipBtn, fsBtn, btn(t('stopPlayback'), 'close', () => closeVideo()));
-  const root = h('div', { id: 'vmode', hidden: true, role: 'dialog', 'aria-modal': 'true' }, stage, top);
+  const msg = h('p', { class: 'vm-msg', role: 'status' });
+  const root = h('div', { id: 'vmode', hidden: true, role: 'dialog', 'aria-modal': 'true' }, stage, msg, top);
   document.body.append(root);
   // Los controles se ocultan solos tras unos segundos sin tocar nada.
   let idle = 0;
   const awake = () => { top.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => { if (vs && !vs.video.paused) top.classList.add('idle'); }, 3000); };
   for (const ev of ['pointermove', 'pointerdown', 'keydown']) root.addEventListener(ev, awake);
-  return { root, stage, name, top, awake };
+  return { root, stage, name, msg, top, awake };
 })();
 
 async function openVmode() {

@@ -228,14 +228,17 @@ de 34 rem se oculta también el nombre de la marca. **Zoom con los dedos desacti
 
 ## Vídeo en la barra, modo reproducción y carátulas (cliente web)
 
-- **Una sola reproducción de vídeo** en toda la aplicación (`videoPlayer` / `vs` en `app.js`). Al cambiar de pantalla, la
-  película o el episodio que se estaba viendo (empezado y sin terminar) **baja a la barra inferior**: miniatura, título,
-  pausa, línea de progreso y **✕**. Es el mismo elemento `<video>` movido de sitio (sigue sonando sin cortes); al volver a
-  su ficha vuelve a ella. Si no se había empezado o ya terminó, se descarta. Solo suena una cosa a la vez: empezar música
-  cierra el vídeo y al revés. La **✕** de la barra cierra la reproducción (en música, vacía también la cola); no solo pausa.
-- **Modo reproducción:** pulsar la barra abre el vídeo a pantalla completa de la ventana (`object-fit: contain`), con
-  controles arriba (minimizar, ventana flotante, pantalla completa, cerrar) que se ocultan solos. «Atrás» o Escape minimizan.
-- **Ventana flotante (Picture-in-Picture):** botón en la ficha y en el modo reproducción (API estándar del navegador; en
+- **El vídeo solo se ve en una ventana de reproducción** (`vmode` en `app.js`), que ocupa lo máximo posible de la ventana
+  (`object-fit: contain`). La ficha de una película o episodio **no lleva el vídeo incrustado**: tiene un botón **Reproducir**
+  (más la calidad y la versión) que abre esa ventana y empieza a reproducir. Pulsar la barra inferior abre **la misma ventana**.
+  Arriba lleva los controles (minimizar, ventana flotante, pantalla completa, cerrar), que se ocultan solos; «atrás» o Escape
+  minimizan.
+- **Una sola reproducción de vídeo** en toda la aplicación (`vs`): se crea al pulsar «Reproducir» (mirar otras fichas no
+  interrumpe la que suena) y, si ya es la de esa obra, solo se abre la ventana sin reiniciar nada. Al minimizar o cambiar de
+  pantalla baja a la **barra inferior**: miniatura, título, pausa, línea de progreso y **✕**. Es siempre el mismo elemento
+  `<video>` movido de sitio (sigue sonando sin cortes). Si no se había empezado o ya terminó, se descarta. Solo suena una cosa a
+  la vez: empezar música cierra el vídeo y al revés. La **✕** cierra la reproducción (en música, vacía también la cola); no solo pausa.
+- **Ventana flotante (Picture-in-Picture):** botón en la ventana de reproducción (API estándar del navegador; en
   Safari, `webkitSetPresentationMode`). Donde el navegador lo permite (Chrome 134 o posterior) se pide además la entrada
   automática al cambiar de pestaña o aplicación mientras suena el vídeo (`enterpictureinpicture` de Media Session).
 - **Carátulas:** pulsar la carátula de una ficha (película o serie) o de la cabecera de un álbum la muestra a tamaño
