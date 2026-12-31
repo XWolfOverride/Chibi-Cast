@@ -7,7 +7,7 @@ namespace ChibiCast.Server;
 public sealed record StatusDto(string Name, string Version, bool AuthRequired, bool Authorized, DateTime ScannedUtc, bool Hls,
     string AuthMode, string? User, bool Admin, string? WebVersion = null);
 public sealed record HlsDto(string Url);
-public sealed record LoginRequest(string? Token);
+public sealed record LoginRequest(string? Token, string? User = null, string? Password = null);
 public sealed record ScanDto(int Movies, int Shows, int Artists, IReadOnlyList<string> Problems);
 
 /// <summary><c>Name</c> es el formato (MKV, MP4...), no el nombre del fichero: la interfaz no muestra nombres de fichero.</summary>
@@ -65,8 +65,20 @@ public static class Api
                 access.Required, access.IsAuthorized(ctx.Request), engine.Current.ScannedUtc, hls.Available,
                 access.Mode, access.UserName(ctx.Request), access.IsAdmin(ctx.Request), web.Version));
 
-        api.MapPost("/login", (LoginRequest body, AccessGate access, HttpContext ctx) =>
+        api.MapPost("/login", async (LoginRequest body, AccessGate access, LocalAccounts accounts, LoginThrottle throttle, HttpContext ctx) =>
         {
+            if (access.Inner is LocalAccess)
+            {
+                if (throttle.Blocked(body.User, out var wait))
+                {
+                    ctx.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                }
+                if (accounts.Verify(body.User, body.Password) is not { } account) { throttle.Failed(body.User); return Results.Unauthorized(); }
+                throttle.Succeeded(body.User);
+                await LocalAccess.SignInAsync(ctx, account);
+                return Results.NoContent();
+            }
             if (access.Inner is not TokenAccess token || !token.IsValid(body.Token)) return Results.Unauthorized();
             ctx.Response.Cookies.Append(TokenAccess.CookieName, body.Token ?? "", new CookieOptions
             {
@@ -245,6 +257,7 @@ public static class Api
         api.MapUserApi();
         api.MapLibraries();
         api.MapImport();
+        api.MapAccounts();
 
         // Reproducción directa del fichero original, con soporte de rangos (avanzar, retroceder, reanudar).
         api.MapGet("/stream/{id}", (UserCatalog catalog, MetaView view, string id, string? variant) =>

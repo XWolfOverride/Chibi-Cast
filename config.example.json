@@ -1,5 +1,6 @@
 {
   "accessToken": "cambia-esta-clave",
+  "localLogin": false,
   "scanIntervalMinutes": 60,
   "ffmpegPath": "ffmpeg",
   "maxTranscodes": 2,

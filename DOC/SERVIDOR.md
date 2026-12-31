@@ -15,6 +15,8 @@ es `CHIBICAST_DATA`, que dice dónde está esa carpeta (en la imagen, `/data`). 
   barra de navegación y `?library=` existe una biblioteca por entrada de la configuración, con todas sus carpetas. Dos
   entradas separadas, aunque sean del mismo tipo, siguen siendo dos bibliotecas.
 - `accessToken`: clave única de acceso (fase 2). Vacía = API abierta, solo para redes de confianza (se avisa al arrancar).
+- `localLogin` (por defecto `false`): inicio de sesión con **cuentas locales** (usuario y contraseña) en lugar de la clave
+  única; ver «Inicio de sesión con cuentas locales». Si hay un hub configurado, manda el hub.
 - `scanIntervalMinutes`: cada cuánto se reescanean las bibliotecas (0 = solo al arrancar y con `POST /api/scan`).
 - `ffmpegPath` (por defecto `ffmpeg`) y `maxTranscodes` (2): transcodificación a HLS, ver más abajo.
 - `organizeMusic` (por defecto `false`): **la reorganización automática de la música en disco está desactivada**. Mientras
@@ -210,8 +212,9 @@ datos van a la cuenta de quien importa. Notas de diseño:
 
 A la derecha de la cabecera hay un menú con avatar (inicial del nombre), nombre y desplegable. El nombre sale de
 `GET /api/me` (se recuerda el último para que el menú siga disponible sin conexión). De él cuelga la sección
-**Configuración**, con las pestañas **Bibliotecas** (`#/libraries`), **Sin conexión** (`#/offline`) e **Importar de Plex**
-(`#/import`, solo administradores); no están en la barra principal. Cierra al pulsar fuera, con Escape o al navegar.
+**Configuración**, con las pestañas **Bibliotecas** (`#/libraries`), **Sin conexión** (`#/offline`), **Cuentas**
+(`#/accounts`, solo con cuentas locales) e **Importar de Plex** (`#/import`, solo administradores); no están en la barra
+principal. Con cuentas locales el menú trae también **Cerrar sesión**. Cierra al pulsar fuera, con Escape o al navegar.
 
 ### Barra de bibliotecas y pantallas estrechas
 
@@ -222,6 +225,21 @@ primera biblioteca. Las fichas resaltan la última biblioteca vista de su tipo. 
 bibliotecas no caben, se agrupan en un desplegable con la actual como etiqueta (`fitNav`, al cambiar el tamaño); por debajo
 de 34 rem se oculta también el nombre de la marca. **Zoom con los dedos desactivado** (`viewport` con `user-scalable=no`,
 `touch-action` y bloqueo de los gestos en JS, porque iOS ignora `user-scalable`).
+
+## Vídeo en la barra, modo reproducción y carátulas (cliente web)
+
+- **Una sola reproducción de vídeo** en toda la aplicación (`videoPlayer` / `vs` en `app.js`). Al cambiar de pantalla, la
+  película o el episodio que se estaba viendo (empezado y sin terminar) **baja a la barra inferior**: miniatura, título,
+  pausa, línea de progreso y **✕**. Es el mismo elemento `<video>` movido de sitio (sigue sonando sin cortes); al volver a
+  su ficha vuelve a ella. Si no se había empezado o ya terminó, se descarta. Solo suena una cosa a la vez: empezar música
+  cierra el vídeo y al revés. La **✕** de la barra cierra la reproducción (en música, vacía también la cola); no solo pausa.
+- **Modo reproducción:** pulsar la barra abre el vídeo a pantalla completa de la ventana (`object-fit: contain`), con
+  controles arriba (minimizar, ventana flotante, pantalla completa, cerrar) que se ocultan solos. «Atrás» o Escape minimizan.
+- **Ventana flotante (Picture-in-Picture):** botón en la ficha y en el modo reproducción (API estándar del navegador; en
+  Safari, `webkitSetPresentationMode`). Donde el navegador lo permite (Chrome 134 o posterior) se pide además la entrada
+  automática al cambiar de pestaña o aplicación mientras suena el vídeo (`enterpictureinpicture` de Media Session).
+- **Carátulas:** pulsar la carátula de una ficha (película o serie) o de la cabecera de un álbum la muestra a tamaño
+  completo, con un zoom desde la miniatura; se cierra pulsando, con Escape o al navegar.
 
 ## Pantalla «Reproduciendo» (cliente web)
 
@@ -289,12 +307,38 @@ mediante `Creep.Id` (proyecto externo; por eso el servidor sin hub sigue compila
 - Detrás de un proxy inverso en la misma máquina: publicar el contenedor solo en `127.0.0.1` (el host confía en
   `X-Forwarded-*`) y dejar pasar `/.well-known/id-app/`.
 
+## Inicio de sesión con cuentas locales
+
+Para quien no tiene un hub de identidad: `"localLogin": true` en `config.json` (y sin sección `hub`). Las cuentas van en
+`cuentas.json` de la carpeta de datos (**entra en las copias de seguridad**, y en Linux se crea con permisos 600):
+- Cada cuenta tiene un nombre (letras, números y `. _ @ -`, hasta 32, único sin distinguir mayúsculas), un rol (administrador
+  o no) y la contraseña **solo como resumen** (PBKDF2-SHA256, 310 000 iteraciones y sal propia); mínimo 8 caracteres.
+- La sesión es una cookie cifrada con las claves de `keys/` (`HttpOnly`, `SameSite=Strict`, 30 días con renovación) que lleva
+  el identificador de la cuenta y una marca de su contraseña: **al cambiar o reiniciar la contraseña se cierran las demás
+  sesiones de esa cuenta**; al borrar la cuenta, también. Cada cuenta es un usuario distinto (`local:<id>`) para lo visto,
+  las notas, las playlists y el reparto de bibliotecas.
+- **Límite de intentos:** 5 fallos seguidos con un nombre lo bloquean 5 minutos (`429` con `Retry-After`), y si fallan 60 en
+  10 minutos se frena todo el acceso un minuto. No se mira la dirección del cliente (detrás de un proxy sería la del proxy).
+- **La primera cuenta** se crea con la línea de comandos, en la misma carpeta de datos que el servidor (en Docker, dentro del
+  contenedor; la contraseña se pide dos veces sin mostrarla, o se lee de la entrada estándar si viene redirigida):
+  `dotnet ChibiCast.Server.dll user add <nombre> --admin`, y también `user list`, `user passwd <nombre>` y `user remove <nombre>`
+  (el último administrador no se puede borrar). Sin ninguna cuenta nadie entra, y se avisa al arrancar.
+- Los administradores crean, borran y reinician cuentas desde **Configuración → Cuentas**; cada usuario cambia la suya
+  (con la actual) y cierra sesión desde el menú. La cuenta técnica sigue entrando por `Authorization: Bearer`, pero **no**
+  puede gestionar cuentas.
+- Convive con el hub: el host `ChibiCast.Hub` con sección `hub` usa el hub y deja `localLogin` sin efecto.
+- Detrás de un proxy inverso la cookie solo lleva `Secure` si el servidor ve HTTPS: el host `ChibiCast.Hub` confía en
+  `X-Forwarded-*`; el servidor suelto no, así que allí conviene terminar TLS en el propio servidor o usar el host Hub.
+
 ## API (`/api`)
 
 | Ruta | Descripción |
 |---|---|
-| `GET /status` | Estado, modo de acceso (`none`, `token`, `hub`, `hub-pending`), usuario y si es administrador (abierta) |
-| `POST /login` | `{ "token": "…" }`; fija una cookie `HttpOnly`, `SameSite=Strict` |
+| `GET /status` | Estado, modo de acceso (`none`, `token`, `local`, `hub`, `hub-pending`), usuario y si es administrador (abierta) |
+| `POST /login` | `{ "token": "…" }` con clave única; `{ "user": "…", "password": "…" }` con cuentas locales (`401`, o `429` si está bloqueado). Fija una cookie `HttpOnly`, `SameSite=Strict` |
+| `POST /logout` | Cierra la sesión (solo cuentas locales) |
+| `GET/POST /accounts`, `PUT/DELETE /accounts/{id}` | Gestión de cuentas locales, solo administradores (`409` `exists`/`lastAdmin`, `400` `name`/`password`/`self`); nunca devuelven el resumen de la contraseña |
+| `POST /account/password` | `{ "current", "password" }`: cambia la contraseña propia y mantiene la sesión |
 | `GET /libraries`, `POST /scan`, `GET /search?q=` | Bibliotecas (una por entrada de la configuración), reescaneo, búsqueda |
 | `GET /movies?library=`, `/movies/{id}` | Películas; el detalle incluye las variantes (la mejor primero) y si están vistas |
 | `GET /shows?library=`, `/shows/{id}`, `/episodes/{id}` | Series, episodios, variantes, vistos |

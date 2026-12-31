@@ -11,6 +11,7 @@ public static class HubProgram
 {
     public static void Main(string[] args)
     {
+        if (ServerHost.TryRunCommand(args) is { } exit) { Environment.ExitCode = exit; return; }
         var context = ServerHost.CreateBuilder(args);
         var hub = context.Config.Hub;
 

@@ -14,13 +14,19 @@ public sealed record ServerContext(WebApplicationBuilder Builder, ServerConfig C
 /// </summary>
 public static class ServerHost
 {
+    /// <summary>La carpeta de datos que se usaría sin configuración del host (variable <c>CHIBICAST_DATA</c>).</summary>
+    private static string DefaultDataDir(string? configured = null) =>
+        Path.GetFullPath(configured ?? Environment.GetEnvironmentVariable("CHIBICAST_DATA") ?? "data");
+
+    /// <summary>Instrucciones de línea de comandos (<c>user ...</c>); <c>null</c> si hay que arrancar el servidor.</summary>
+    public static int? TryRunCommand(string[] args) => AccountApi.RunCommand(args, DefaultDataDir());
+
     public static ServerContext CreateBuilder(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
 
         // Única variable de entorno propia: dónde está la carpeta de datos (config.json, catálogo). En Docker: /data.
-        var dataDir = Path.GetFullPath(
-            builder.Configuration["Chibicast:DataDir"] ?? Environment.GetEnvironmentVariable("CHIBICAST_DATA") ?? "data");
+        var dataDir = DefaultDataDir(builder.Configuration["Chibicast:DataDir"]);
         Directory.CreateDirectory(dataDir);
 
         var config = ServerConfig.Load(Path.Combine(dataDir, "config.json"));
@@ -54,7 +60,17 @@ public static class ServerHost
             builder.Services.AddSingleton(new MetadataFetcher(provider, metadata));
             builder.Services.AddHostedService<MetadataService>();
         }
-        builder.Services.AddSingleton<IAccess, TokenAccess>();
+        var accounts = new LocalAccounts(Path.Combine(dataDir, "cuentas.json"));
+        accounts.Load();
+        builder.Services.AddSingleton(accounts);
+        builder.Services.AddSingleton(new LoginThrottle());
+        // Con un hub configurado manda el hub (su host registra su acceso después de este); si no, cuentas locales o clave única.
+        if (config.LocalLogin && config.Hub is null)
+        {
+            builder.Services.AddSingleton<IAccess, LocalAccess>();
+            builder.Services.AddAuthentication(LocalAccess.Scheme).AddCookie(LocalAccess.Scheme, LocalAccess.Configure);
+        }
+        else builder.Services.AddSingleton<IAccess, TokenAccess>();
         builder.Services.AddSingleton(new TechnicalUser(Path.Combine(dataDir, "config.json")));
         builder.Services.AddSingleton<AccessGate>();
         builder.Services.AddSingleton<IHlsEncoder>(sp => new FfmpegEncoder(config.FfmpegPath, sp.GetService<ILogger<FfmpegEncoder>>()));
@@ -80,6 +96,13 @@ public static class ServerHost
             app.Logger.LogWarning("ffmpeg no disponible ({Path}): sin transcodificación HLS; solo reproducción directa.",
                 context.Config.FfmpegPath);
 
+        var local = app.Services.GetRequiredService<AccessGate>().Inner is LocalAccess;
+        if (local)
+        {
+            app.UseAuthentication();
+            if (!app.Services.GetRequiredService<LocalAccounts>().Any())
+                app.Logger.LogWarning("Inicio de sesión local activado pero sin cuentas: nadie puede entrar. Crea la primera con «user add <nombre> --admin».");
+        }
         beforeAccess?.Invoke(app);
         app.UseMiddleware<AccessMiddleware>();
 

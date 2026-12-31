@@ -26,7 +26,9 @@ fichas, música sin conexión en el cliente web, iconos y pantallas de arranque 
 menú de usuario con la configuración y pantalla «Reproduciendo» a pantalla completa (`DOC/SERVIDOR.md`). **Bibliotecas
 como grupos** (una entrada de la configuración = una biblioteca con todas sus carpetas; la barra muestra las dadas de alta,
 agrupadas en un desplegable si no caben), **visto / no visto** por usuario con esquina iluminada, sin zoom con los dedos e
-**importación desde Plex** (visto, notas de música, playlists y playlists inteligentes; solo administradores; solo añade).
+**importación desde Plex** (visto, notas de música, playlists y playlists inteligentes; solo administradores; solo añade),
+**cuentas locales** (usuario y contraseña con hash, sin hub; `localLogin`, `user add` por línea de comandos) y **vídeo en la barra**
+(sigue al cambiar de pantalla, modo reproducción, ✕ para cerrar, ventana flotante) con **zoom de carátulas**.
 
 ## Compilar y probar
 

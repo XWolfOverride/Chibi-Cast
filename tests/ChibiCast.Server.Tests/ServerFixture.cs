@@ -25,7 +25,7 @@ public sealed class ServerFixture : IDisposable
 
     /// <param name="users">Acceso de pruebas con varios usuarios: el usuario sale de la cabecera <c>X-Test-User</c>.</param>
     /// <param name="extra">Añade una segunda carpeta a la biblioteca «pelis» (<c>pelis-b</c>) y una biblioteca de películas aparte, «otras».</param>
-    public ServerFixture(string? token = null, bool organizeMusic = false, bool users = false, bool extra = false)
+    public ServerFixture(string? token = null, bool organizeMusic = false, bool users = false, bool extra = false, bool localLogin = false)
     {
         Directory.CreateDirectory(Root);
         File("media/pelis/Peli (2000) 720p.mkv", "pelicula pequeña");
@@ -53,6 +53,7 @@ public sealed class ServerFixture : IDisposable
         {
             libraries = libs,
             accessToken = token,
+            localLogin,
             organizeMusic,
             scanIntervalMinutes = 0,
         };
@@ -86,6 +87,9 @@ public sealed class ServerFixture : IDisposable
         System.IO.File.WriteAllText(full, content);
         return full;
     }
+
+    /// <summary>Otro cliente con su propio almacén de cookies (otra sesión).</summary>
+    public HttpClient NewClient() => factory.CreateClient();
 
     public async Task<ScanDto> ScanAsync()
     {

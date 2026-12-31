@@ -7,7 +7,13 @@ import { createNowPlaying } from './nowplaying.js';
 
 const T = {
   es: { movies: 'Películas', shows: 'Series', music: 'Música', search: 'Buscar…', empty: 'Nada que mostrar.',
-    login: 'Acceso', key: 'Clave de acceso', enter: 'Entrar', wrong: 'Clave incorrecta.', error: 'Algo ha fallado.',
+    login: 'Acceso', user: 'Usuario', password: 'Contraseña', wrongLocal: 'Usuario o contraseña incorrectos.',
+    locked: 'Demasiados intentos. Espera unos minutos.', logout: 'Cerrar sesión', accounts: 'Cuentas', accountsHelp: 'Quién puede entrar en este servidor. Las contraseñas se guardan solo como resumen (hash).',
+    newAccount: 'Nueva cuenta', accName: 'Nombre', accAdmin: 'Administrador', accCreate: 'Crear', accDelete: 'Eliminar', accMakeAdmin: 'Hacer administrador', accRemoveAdmin: 'Quitar administrador',
+    accPassword: 'Cambiar contraseña', accMine: 'Mi contraseña', accCurrent: 'Contraseña actual', accNew: 'Contraseña nueva (mínimo 8 caracteres)', accSaved: 'Hecho.',
+    accDeleteAsk: '¿Eliminar la cuenta de', accErr_name: 'El nombre admite letras, números y . _ @ - (hasta 32).', accErr_password: 'La contraseña debe tener entre 8 y 200 caracteres.',
+    accErr_exists: 'Ya hay una cuenta con ese nombre.', accErr_lastAdmin: 'Tiene que quedar al menos un administrador.', accErr_self: 'No puedes eliminar la cuenta con la que has entrado.',
+    accErr_current: 'La contraseña actual no es correcta.', key: 'Clave de acceso', enter: 'Entrar', wrong: 'Clave incorrecta.', error: 'Algo ha fallado.',
     variants: 'Variantes', variant: 'Versión', season: 'Temporada', album: 'Álbum', albums: 'Álbumes', tracks: 'pistas',
     episodes: 'episodios', unknown: '(sin título)', notfound: 'No encontrado.', scan: 'Reescanear', scanning: 'Escaneando…',
     results: 'Resultados', play: 'Reproducir', specials: 'Especiales', noAlbum: '(sin álbum)',
@@ -74,7 +80,13 @@ const T = {
     repeat: 'Repetir', repeatAll: 'Repetir todo', repeatOne: 'Repetir una', mute: 'Silenciar', unmute: 'Activar sonido',
     volume: 'Volumen', fullscreen: 'Pantalla completa', exitFullscreen: 'Salir de pantalla completa' },
   en: { movies: 'Movies', shows: 'Shows', music: 'Music', search: 'Search…', empty: 'Nothing to show.',
-    login: 'Sign in', key: 'Access key', enter: 'Enter', wrong: 'Wrong key.', error: 'Something went wrong.',
+    login: 'Sign in', user: 'User', password: 'Password', wrongLocal: 'Wrong user or password.',
+    locked: 'Too many attempts. Wait a few minutes.', logout: 'Sign out', accounts: 'Accounts', accountsHelp: 'Who can sign in to this server. Passwords are stored only as a hash.',
+    newAccount: 'New account', accName: 'Name', accAdmin: 'Administrator', accCreate: 'Create', accDelete: 'Delete', accMakeAdmin: 'Make administrator', accRemoveAdmin: 'Remove administrator',
+    accPassword: 'Change password', accMine: 'My password', accCurrent: 'Current password', accNew: 'New password (at least 8 characters)', accSaved: 'Done.',
+    accDeleteAsk: 'Delete the account of', accErr_name: 'The name allows letters, numbers and . _ @ - (up to 32).', accErr_password: 'The password must be 8 to 200 characters.',
+    accErr_exists: 'An account with that name already exists.', accErr_lastAdmin: 'At least one administrator must remain.', accErr_self: 'You cannot delete the account you are signed in with.',
+    accErr_current: 'The current password is not right.', key: 'Access key', enter: 'Enter', wrong: 'Wrong key.', error: 'Something went wrong.',
     variants: 'Variants', variant: 'Version', season: 'Season', album: 'Album', albums: 'Albums', tracks: 'tracks',
     episodes: 'episodes', unknown: '(untitled)', notfound: 'Not found.', scan: 'Rescan', scanning: 'Scanning…',
     results: 'Results', play: 'Play', specials: 'Specials', noAlbum: '(no album)',
@@ -560,6 +572,7 @@ function variantPicker(variants, onChange) {
 
 let statusCache = null;
 const getStatus = () => (statusCache ??= api('/status'));
+let authMode = null;     // «none», «token», «local», «hub»…: se sabe al cargar el estado
 
 /** hls.js es opcional: si no está en /vendor/hls.min.js, solo reproducen HLS los navegadores que lo traen de serie. */
 function loadHlsJs() {
@@ -1264,7 +1277,7 @@ async function accessPanel(lib, me, users, done) {
 /** Pestañas de la sección de configuración (cuelga del menú de usuario). */
 function settingsTabs(active) {
   return h('nav', { class: 'subnav', 'aria-label': t('settings') },
-    [['libraries', 'libraries'], ['offline', 'offline'], ...(me?.admin ? [['import', 'importPlex']] : [])].map(([id, key]) =>
+    [['libraries', 'libraries'], ['offline', 'offline'], ...(authMode === 'local' ? [['accounts', 'accounts']] : []), ...(me?.admin ? [['import', 'importPlex']] : [])].map(([id, key]) =>
       h('a', { href: '#/' + id, class: id === active ? 'on' : '', 'aria-current': id === active ? 'page' : null }, t(key))));
 }
 
@@ -1283,6 +1296,59 @@ async function librariesView() {
       lib.canShare ? h('button', { type: 'button', onclick: open }, t(lib.canManage ? 'manage' : 'share')) : null);
   });
   show(settingsTabs('libraries'), h('h1', null, t('libraries')), h('div', { class: 'list' }, rows.length ? rows : [empty()]), panelBox);
+}
+
+/** Cierra la sesión (cuentas locales) y recarga: así no queda nada del usuario anterior en la página. */
+async function signOut() {
+  closeVideo();
+  closeAudio();
+  try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* sin conexión: se intenta de nuevo al recargar */ }
+  try { localStorage.removeItem(ME_KEY); } catch { /* nada */ }
+  location.hash = '#/';
+  location.reload();
+}
+
+/** Cuentas locales: cada usuario cambia su contraseña; los administradores crean, borran y reinician las de los demás. */
+async function accountsView() {
+  renderNav('');
+  const status = await getStatus();
+  authMode = status?.authMode ?? authMode;
+  if (authMode !== 'local') return show(settingsTabs('accounts'), h('p', { class: 'muted' }, t('notfound')));
+  const list = await api('/accounts').catch(() => null);            // 403 si no es administrador
+  const say = h('p', { class: 'muted', role: 'status' });
+  const errorText = async (r) => {
+    if (r.status === 429) return t('locked');
+    const code = (await r.json().catch(() => null))?.error;
+    return code && t('accErr_' + code) !== 'accErr_' + code ? t('accErr_' + code) : t('error');
+  };
+  const call = (method, path, body) => fetch('/api' + path, { method, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const act = async (method, path, body, done) => {
+    const r = await call(method, path, body);
+    if (r.status === 401) return loginView(false);
+    if (!r.ok) { say.textContent = await errorText(r); return; }
+    say.textContent = t('accSaved');
+    await done?.();
+  };
+  const field = (key, type, auto) => h('input', { type, autocomplete: auto, 'aria-label': t(key), placeholder: t(key), spellcheck: 'false' });
+
+  const cur = field('accCurrent', 'password', 'current-password'), next = field('accNew', 'password', 'new-password');
+  const mine = h('form', { class: 'bar' }, cur, next, h('button', { class: 'primary' }, t('accPassword')));
+  mine.addEventListener('submit', (ev) => { ev.preventDefault(); act('POST', '/account/password', { current: cur.value, password: next.value }, () => { cur.value = ''; next.value = ''; }); });
+
+  let manage = null;
+  if (list) {
+    const name = field('accName', 'text', 'off'), pass = field('accNew', 'password', 'new-password');
+    const admin = h('input', { type: 'checkbox', id: 'newadmin' });
+    const add = h('form', { class: 'bar' }, name, pass, h('label', { for: 'newadmin' }, admin, ' ', t('accAdmin')), h('button', { class: 'primary' }, t('accCreate')));
+    add.addEventListener('submit', (ev) => { ev.preventDefault(); act('POST', '/accounts', { name: name.value, password: pass.value, admin: admin.checked }, accountsView); });
+    const rows = list.map((a) => h('div', { class: 'row' }, h('span', { class: 'grow' }, a.name), a.admin ? h('span', { class: 'chip' }, t('accAdmin')) : null,
+      h('button', { type: 'button', onclick: () => act('PUT', '/accounts/' + a.id, { admin: !a.admin }, accountsView) }, t(a.admin ? 'accRemoveAdmin' : 'accMakeAdmin')),
+      h('button', { type: 'button', onclick: () => { const p = prompt(t('accNew')); if (p) act('PUT', '/accounts/' + a.id, { password: p }, accountsView); } }, t('accPassword')),
+      h('button', { type: 'button', onclick: () => { if (confirm(`${t('accDeleteAsk')} ${a.name}?`)) act('DELETE', '/accounts/' + a.id, undefined, accountsView); } }, t('accDelete'))));
+    manage = [h('div', { class: 'list' }, rows), h('h2', null, t('newAccount')), add];
+  }
+  show(settingsTabs('accounts'), h('h1', null, t('accounts')), h('p', { class: 'muted' }, t('accountsHelp')), manage, h('h2', null, t('accMine')), mine, say);
 }
 
 const IMPORT_STEPS = { sections: 'impStepSections', movies: 'impStepMovies', episodes: 'impStepEpisodes', tracks: 'impStepTracks',
@@ -1402,6 +1468,21 @@ async function loginView(wrong) {
     h('a', { class: 'primary', href: '/login', role: 'button' }, t('hubSignIn'))));
   if (st?.authMode === 'hub-pending') return show(h('div', { class: 'login' }, h('h1', null, t('login')),
     h('p', { class: 'muted' }, t('hubPending'))));
+  if (st?.authMode === 'local') {
+    const user = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-label': t('user'), placeholder: t('user') });
+    const pass = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': t('password'), placeholder: t('password') });
+    const msg = h('p', { class: 'muted', role: 'alert' }, wrong === 'locked' ? t('locked') : wrong ? t('wrongLocal') : '');
+    const local = h('form', { class: 'login' }, h('h1', null, t('login')), user, pass, msg, h('button', { class: 'primary' }, t('enter')));
+    local.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const r = await fetch('/api/login', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: user.value, password: pass.value }) });
+      if (r.ok) { statusCache = null; route(); } else loginView(r.status === 429 ? 'locked' : true);
+    });
+    show(local);
+    user.focus();
+    return;
+  }
   const input = h('input', { type: 'password', autocomplete: 'current-password', 'aria-label': t('key') });
   const form = h('form', { class: 'login' }, h('h1', null, t('login')), input,
     wrong ? h('p', { class: 'muted' }, t('wrong')) : null, h('button', { class: 'primary' }, t('enter')));
@@ -1422,7 +1503,7 @@ const routes = [
   [/^#\/movies$/, () => kindHome('Movies')], [/^#\/shows$/, () => kindHome('Series')], [/^#\/music$/, () => kindHome('Music')],
   [/^#\/movie\/(\w+)$/, movieView], [/^#\/show\/(\w+)$/, showView], [/^#\/episode\/(\w+)$/, episodeView],
   [/^#\/music\/playlists$/, () => libraryView(navFor('Music'), 'playlists')],
-  [/^#\/libraries$/, librariesView], [/^#\/import$/, importView], [/^#\/offline$/, offlineView], [/^#\/playlist\/(\w+)$/, playlistView], [/^#\/artist\/(\w+)$/, artistView], [/^#\/album\/(\w+)$/, albumView],
+  [/^#\/libraries$/, librariesView], [/^#\/accounts$/, accountsView], [/^#\/import$/, importView], [/^#\/offline$/, offlineView], [/^#\/playlist\/(\w+)$/, playlistView], [/^#\/artist\/(\w+)$/, artistView], [/^#\/album\/(\w+)$/, albumView],
   [/^#\/search\/(.*)$/, (q) => searchView(decodeURIComponent(q))],
 ];
 
@@ -1474,7 +1555,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 // Caché sin conexión: se cuadra con lo que hay de verdad, y lo guardado por otro usuario de este navegador se borra.
 offline.init();
-getStatus().then((st) => { if (st) offline.bindUser(st.user ?? 'local'); }).catch(() => {});
+getStatus().then((st) => { if (st) { offline.bindUser(st.user ?? 'local'); authMode = st.authMode; paintUserMenu(); } }).catch(() => {});
 checkUpdate();
 setInterval(checkUpdate, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
@@ -1512,7 +1593,9 @@ function paintUserMenu() {
     h('div', { class: 'label' }, t('settings')),
     h('a', { role: 'menuitem', href: '#/libraries' }, icon('library', 20), t('libraries')),
     h('a', { role: 'menuitem', href: '#/offline' }, icon('download', 20), t('offline')),
-    me.admin ? h('a', { role: 'menuitem', href: '#/import' }, icon('upload', 20), t('importPlex')) : null);
+    authMode === 'local' ? h('a', { role: 'menuitem', href: '#/accounts' }, icon('account', 20), t('accounts')) : null,
+    me.admin ? h('a', { role: 'menuitem', href: '#/import' }, icon('upload', 20), t('importPlex')) : null,
+    authMode === 'local' ? h('a', { role: 'menuitem', href: '#', onclick: (e) => { e.preventDefault(); signOut(); } }, icon('close', 20), t('logout')) : null);
   const button = h('button', { type: 'button', class: 'userbtn', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
     'aria-label': `${t('userMenu')}: ${name}`,
     onclick: (e) => { e.stopPropagation(); document.querySelector('body > .menu')?.remove(); menu.hidden = !menu.hidden; button.setAttribute('aria-expanded', String(!menu.hidden)); } },

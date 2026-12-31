@@ -66,6 +66,12 @@ public sealed class ServerConfig
     /// </summary>
     public string? AccessToken { get; set; }
 
+    /// <summary>
+    /// Inicio de sesión con cuentas locales (usuario y contraseña, en <c>cuentas.json</c>): sustituye a la clave única. Si el host
+    /// tiene un hub de identidad configurado, manda el hub. La primera cuenta se crea con <c>user add</c> (<c>DOC/AUTENTICACION.md</c>).
+    /// </summary>
+    public bool LocalLogin { get; set; }
+
     /// <summary>Cada cuántos minutos se reescanean las bibliotecas; 0 = solo al arrancar y a petición.</summary>
     public int ScanIntervalMinutes { get; set; } = 60;
 
