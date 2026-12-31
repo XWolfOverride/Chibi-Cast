@@ -8,6 +8,11 @@ public sealed class CatalogService(CatalogEngine engine, ServerConfig config, IL
 {
     private const int HashBatchSize = 20;
 
+    private readonly TaskCompletionSource initial = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Se completa al terminar la primera pasada (escaneo de arranque y SHA-1 pendientes). Las pruebas la esperan para no competir con ella por los ficheros.</summary>
+    public Task InitialPass => initial.Task;
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         engine.Load();
@@ -34,12 +39,14 @@ public sealed class CatalogService(CatalogEngine engine, ServerConfig config, IL
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
+                initial.TrySetResult();
                 return;
             }
             catch (Exception e)
             {
                 log.LogError(e, "Error al reescanear las bibliotecas.");
             }
+            initial.TrySetResult();
 
             if (interval is null) return;
             try { await Task.Delay(interval.Value, ct); }

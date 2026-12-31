@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ChibiCast.Server;
 
@@ -78,6 +79,10 @@ public sealed class ServerFixture : IDisposable
             });
         });
         Client = factory.CreateClient();
+        // El escaneo de arranque corre en segundo plano: se espera a que acabe para que las pruebas no compitan con él
+        // por los ficheros (borrar o cambiar carpetas mientras los lee daba fallos intermitentes).
+        if (!factory.Services.GetServices<IHostedService>().OfType<CatalogService>().Single().InitialPass.Wait(TimeSpan.FromSeconds(30)))
+            throw new TimeoutException("El escaneo de arranque no terminó en 30 s.");
     }
 
     public string File(string rel, string content)
