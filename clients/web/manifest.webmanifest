@@ -1,0 +1,14 @@
+{
+  "name": "Chibi Cast",
+  "short_name": "Chibi Cast",
+  "description": "Servidor multimedia personal: películas, series y música.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#22405f",
+  "theme_color": "#234060",
+  "icons": [
+    { "src": "mascota.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

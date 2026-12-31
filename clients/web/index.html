@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Chibi Cast</title>
+  <meta name="theme-color" content="#234060">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Chibi Cast">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="ios/touch-icon-180.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="ios/touch-icon-152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="ios/touch-icon-167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="ios/touch-icon-180.png">
+  <!-- Pantallas de arranque de iPad (ancho x alto en puntos, factor 2), vertical y horizontal -->
+  <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="ios/splash-2048x2732.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="ios/splash-2048x2732-landscape.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="ios/splash-1668x2388.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="ios/splash-1668x2388-landscape.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="ios/splash-1668x2224.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="ios/splash-1668x2224-landscape.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="ios/splash-1640x2360.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="ios/splash-1640x2360-landscape.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="ios/splash-1620x2160.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="ios/splash-1620x2160-landscape.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="ios/splash-1488x2266.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="ios/splash-1488x2266-landscape.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="ios/splash-1536x2048.jpg">
+  <link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="ios/splash-1536x2048-landscape.jpg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="top">
+    <a class="brand" href="#/"><img src="mascota.png" alt="" width="32" height="32"><span class="brandname">Chibi Cast</span></a>
+    <nav id="nav"></nav>
+    <form id="search" role="search"><input id="q" type="search" autocomplete="off"></form>
+    <div id="usermenu"></div>
+  </header>
+  <main id="view"></main>
+  <footer id="player" hidden>
+    <div id="vprog" aria-hidden="true"></div>
+    <span id="vthumb"></span>
+    <img id="nowcover" alt="" width="40" height="40" hidden>
+    <div id="now"></div>
+    <span id="nowstars"></span>
+    <span id="ctl">
+      <button id="prev" type="button"></button>
+      <button id="next" type="button"></button>
+      <button id="shuffle" type="button" aria-pressed="false"></button>
+      <button id="expand" type="button"></button>
+    </span>
+    <button id="vplay" type="button"></button>
+    <audio id="audio" controls></audio>
+    <button id="pclose" type="button"></button>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
