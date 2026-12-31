@@ -1,0 +1,7 @@
+bin/
+obj/
+publish/
+datos/
+data/
+*.user
+.git/

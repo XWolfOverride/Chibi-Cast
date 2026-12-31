@@ -1,0 +1,16 @@
+{
+  "accessToken": "cambia-esta-clave",
+  "scanIntervalMinutes": 60,
+  "ffmpegPath": "ffmpeg",
+  "maxTranscodes": 2,
+  "organizeMusic": false,
+  "metadata": { "tmdbKey": "clave-de-api-o-token-de-lectura-de-tmdb", "language": "es-ES" },
+  "technicalUser": { "enabled": false, "token": "al-menos-24-caracteres-aleatorios", "admin": false },
+  "hub": { "authority": "https://id.example.com/", "clientId": "chibicast", "appUrl": "https://cast.example.com/" },
+  "libraries": [
+    { "id": "pelis",  "name": "Películas", "kind": "Movies", "path": "/media/peliculas" },
+    { "id": "series", "name": "Series",    "kind": "Series", "path": "/media/series" },
+    { "id": "musica", "name": "Música",    "kind": "Music",  "path": "/media/musica",
+      "template": "${decada}-${genero}/${album}/${titulo}" }
+  ]
+}
